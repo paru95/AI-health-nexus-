@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Health Nexus | Dark Edition</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --bg: #0f172a; --card: #1e293b; --blue: #38bdf8; --text: #f1f5f9; --dim: #94a3b8; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .container { width: 100%; max-width: 500px; background: var(--card); padding: 30px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        h2 { text-align: center; color: var(--blue); margin-bottom: 5px; }
+        .subtitle { text-align: center; color: var(--dim); margin-bottom: 20px; font-size: 0.9rem; }
+        textarea { width: 100%; padding: 15px; border-radius: 12px; border: 1px solid #334155; background: #0f172a; color: white; resize: none; box-sizing: border-box; }
+        .icon-bar { display: flex; gap: 10px; margin-top: 10px; justify-content: flex-end; }
+        .icon-btn { width: 40px; height: 40px; border-radius: 50%; border: none; background: #334155; color: var(--blue); cursor: pointer; transition: 0.3s; }
+        .icon-btn:hover { background: var(--blue); color: white; }
+        .ai-select { width: 100%; margin-top: 15px; padding: 12px; background: #0f172a; color: white; border-radius: 10px; border: 1px solid #334155; }
+        .submit-btn { width: 100%; margin-top: 20px; padding: 15px; background: var(--blue); border: none; border-radius: 12px; font-weight: bold; cursor: pointer; color: var(--bg); }
+        #result { margin-top: 20px; padding: 15px; border-radius: 10px; border: 1px dashed var(--blue); display: none; line-height: 1.6; background: rgba(56, 189, 248, 0.05); }
+        #imagePreview { display: none; width: 100%; margin-top: 15px; border-radius: 10px; border: 2px solid #334155; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🏥 AI Health Nexus</h2>
+    <p class="subtitle">AI Symptom Analysis Bridge</p>
+
+    <textarea id="symptoms" rows="4" placeholder="Describe how you feel (e.g., persistent cough, headache)..."></textarea>
+
+    <div class="icon-bar">
+        <button class="icon-btn" onclick="startVoice()" title="Voice Input"><i class="fas fa-microphone"></i></button>
+        <input type="file" id="pic-upload" hidden accept="image/*" onchange="previewImage(event)">
+        <button class="icon-btn" onclick="document.getElementById('pic-upload').click()" title="Upload Image"><i class="fas fa-camera"></i></button>
+        <button class="icon-btn" onclick="location.reload()" title="Clear All"><i class="fas fa-trash"></i></button>
+    </div>
+
+    <img id="imagePreview">
+
+    <select id="aiTool" class="ai-select">
+        <option value="gemini">Gemini 2.0 (Best for Vision/Images)</option>
+        <option value="openai">OpenAI GPT-4o (Best for Reasoning)</option>
+    </select>
+
+    <button class="submit-btn" id="analyzeBtn" onclick="sendData()">Analyze Symptoms</button>
+
+    <div id="result"></div>
+</div>
+
+<script>
+function previewImage(event) {
+    const file = event.target.files[0];
+    if (file) {
+        const img = document.getElementById('imagePreview');
+        img.src = URL.createObjectURL(file);
+        img.style.display = "block";
+    }
+}
+
+async function sendData() {
+    const text = document.getElementById('symptoms').value;
+    const file = document.getElementById('pic-upload').files[0];
+    const tool = document.getElementById('aiTool').value;
+    const resultDiv = document.getElementById('result');
+    const btn = document.getElementById('analyzeBtn');
+
+    if (!text && !file) return alert("Please provide text or an image.");
+
+    // Reset UI
+    btn.disabled = true;
+    btn.innerText = "Processing...";
+    resultDiv.style.display = "block";
+    resultDiv.innerHTML = "<b>AI Analysis:</b><br>";
+
+    const formData = new FormData();
+    formData.append("symptoms", text || "Image Analysis Request");
+    formData.append("ai_tool", tool);
+    if (file) formData.append("image", file);
+
+    try {
+        const response = await fetch("http://127.0.0.1:8000/diagnose", { method: "POST", body: formData });
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const chunk = decoder.decode(value, { stream: true });
+            resultDiv.innerHTML += chunk.replace(/\n/g, "<br>");
+        }
+    } catch (err) {
+        resultDiv.innerHTML = "<span style='color:#fb7185'>Error: Ensure the Python backend is running (uvicorn).</span>";
+    } finally {
+        btn.disabled = false;
+        btn.innerText = "Analyze Symptoms";
+    }
+}
+
+function startVoice() {
+    const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.onresult = (e) => document.getElementById('symptoms').value += e.results[0][0].transcript;
+    recognition.start();
+}
+</script>
+
+</body>
+</html>
